@@ -34,6 +34,66 @@
     });
   }
 
+  // Estimate form (Web3Forms)
+  var form = document.getElementById("estimate-form");
+  if (form) {
+    var statusEl = document.getElementById("estimate-status");
+    var submitBtn = form.querySelector('button[type="submit"]');
+    var keyInput = form.querySelector('input[name="access_key"]');
+    var fallback = "Please call or text (904) 654-9059 or email Nunnlawncare@icloud.com.";
+    var setStatus = function (msg, ok) {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.className = "form-status " + (ok ? "is-ok" : "is-err");
+    };
+
+    // Message when someone returns from the no-JavaScript fallback redirect
+    if (/[?&]sent=1/.test(window.location.search)) {
+      setStatus("Thanks! Your request was sent. We'll get back to you soon.", true);
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var key = (keyInput && keyInput.value || "").replace(/\s+/g, "");
+      if (!key || key.indexOf("YOUR_") === 0) {
+        setStatus("Online requests are not switched on yet. " + fallback, false);
+        return;
+      }
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.label = submitBtn.innerHTML;
+        submitBtn.textContent = "Sending...";
+      }
+      setStatus("", false);
+      statusEl.className = "form-status";
+
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: new FormData(form),
+      })
+        .then(function (res) { return res.json().then(function (json) { return { ok: res.ok, json: json }; }); })
+        .then(function (result) {
+          if (result.ok && result.json && result.json.success) {
+            form.reset();
+            setStatus("Thanks! Your request was sent. We'll get back to you soon — usually within one business day. For anything urgent, call or text (904) 654-9059.", true);
+            if (statusEl && statusEl.scrollIntoView) statusEl.scrollIntoView({ block: "center", behavior: "smooth" });
+          } else {
+            setStatus("Sorry, the form did not send. " + fallback, false);
+          }
+        })
+        .catch(function () {
+          setStatus("Sorry, the form did not send. " + fallback, false);
+        })
+        .then(function () {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            if (submitBtn.dataset.label) submitBtn.innerHTML = submitBtn.dataset.label;
+          }
+        });
+    });
+  }
+
   // Header shadow on scroll
   var header = document.getElementById("site-header");
   if (header) {
